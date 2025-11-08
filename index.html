@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Dr. Six-Seven — Heart Repair Adventure</title>
+<meta name="description" content="Animated, guided heart-surgery simulator for 7th graders — fun, educational, and GitHub Pages friendly.">
+<style>
+:root{
+  --bg:#eef6fb; --card:#ffffff; --accent:#e74c3c; --muted:#536878; --good:#2ecc71;
+}
+*{box-sizing:border-box}
+html,body{height:100%; margin:0; font-family:Inter,system-ui,Arial,sans-serif; background:linear-gradient(180deg,var(--bg),#f9fdff); color:#0f1724}
+.container{max-width:1120px; margin:18px auto; padding:12px}
+.header{display:flex; justify-content:space-between; align-items:center; gap:12px}
+.header h1{margin:0; color:var(--accent); font-size:20px}
+.header .sub{color:var(--muted); font-size:13px}
+#gameWrap{display:grid; grid-template-columns:720px 360px; gap:16px; margin-top:14px}
+.card{background:var(--card); border-radius:12px; padding:12px; box-shadow:0 8px 30px rgba(15,25,40,0.06);}
+
+/* game area */
+#gameArea{position:relative; overflow:hidden}
+.topRow{display:flex; gap:12px; align-items:center; margin-bottom:8px}
+.drChip{display:flex; align-items:center; gap:8px}
+.drAvatar{width:64px; height:64px; border-radius:12px; background:linear-gradient(180deg,#fff0e6,#fff); display:flex; align-items:center; justify-content:center; box-shadow:0 5px 14px rgba(0,0,0,0.04)}
+.speech{background:#fff; padding:8px 12px; border-radius:10px; box-shadow:0 8px 22px rgba(12,18,28,0.06); font-size:14px; color:#0b1a2b; min-width:400px}
+
+/* heart container */
+#heartContainer{display:flex; gap:12px; align-items:flex-start}
+.stageLeft{width:560px; height:440px; border-radius:10px; background:linear-gradient(180deg,#fbfdff,#f5fbff); border:1px solid #e6f0fb; position:relative; display:flex; align-items:center; justify-content:center; padding:8px}
+#heartSVG{width:520px; height:380px; touch-action:none; -webkit-user-drag:none; user-select:none}
+#dropHint{position:absolute; bottom:12px; left:50%; transform:translateX(-50%); background:rgba(255,255,255,0.95); padding:8px 12px; border-radius:10px; box-shadow:0 6px 18px rgba(10,20,30,0.06); font-weight:600; color:#123}
+
+/* toolbox */
+.toolbox{width:160px; display:flex; flex-direction:column; gap:10px; align-items:center}
+.toolCard{width:152px; display:flex; gap:10px; align-items:center; padding:8px; border-radius:10px; background:linear-gradient(180deg,#fff,#fbfdff); box-shadow:0 6px 18px rgba(12,20,30,0.04); cursor:grab; user-select:none; touch-action:manipulation}
+.toolIcon{width:46px; height:46px; border-radius:10px; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#fff,#f7f8fb)}
+.toolLabel{font-weight:700; color:#0f2130}
+.toolCard:active{cursor:grabbing; transform:scale(.995)}
+
+/* right ui */
+#uiPanel{display:flex; flex-direction:column; gap:10px}
+.vitals{display:flex; gap:10px}
+.vCard{flex:1; background:linear-gradient(180deg,#072033,#083b52); color:#fff; padding:8px; border-radius:8px; text-align:center}
+.vCard small{display:block; opacity:.86}
+#ecgCanvas{width:100%; height:80px; background:#000; border-radius:8px; display:block}
+.progressWrap{margin-top:6px}
+#progressBar{height:12px; background:#f0f4f7; border-radius:8px; overflow:hidden}
+#progressFill{height:100%; width:0%; background:linear-gradient(90deg,#7ee2a3,#33c27a)}
+.controls{display:flex; gap:8px; align-items:center; margin-top:8px}
+.btn{padding:8px 10px; border-radius:8px; background:#fff; border:1px solid #e6eef6; cursor:pointer; font-weight:700}
+.btn.primary{background:linear-gradient(90deg,#ffd36a,#ff8747); color:#3b1700; border:none}
+.badges{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px}
+.badge{background:linear-gradient(90deg,#ffd36a,#ffb347); padding:6px 10px; border-radius:999px; font-weight:800; color:#4a2200}
+
+#messageBox{margin-top:10px; padding:10px; background:#fff; border-radius:8px; min-height:48px; display:flex; align-items:center; gap:10px}
+#smallNote{color:var(--muted); font-size:13px}
+
+@media (max-width:1060px){
+  #gameWrap{grid-template-columns:1fr; max-width:720px}
+  .stageLeft{width:100%; height:380px}
+  #heartSVG{width:96%; height:320px}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>Dr. Six-Seven — Heart Repair Adventure</h1>
+      <div class="sub">Mixed style: cartoony + semi-realistic • Guided • GitHub Pages friendly</div>
+    </div>
+    <div style="text-align:right">
+      <div class="sub">Background music: synthesized upbeat loop (safe)</div>
+      <div style="margin-top:6px"><button id="muteBtn" class="btn" aria-pressed="false">🔊 Sound</button></div>
+    </div>
+  </div>
+
+  <div id="gameWrap">
+    <!-- LEFT: gameplay -->
+    <section class="card" id="gameArea">
+      <div class="topRow">
+        <div class="drChip">
+          <div class="drAvatar"><svg width="46" height="46" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2" fill="#6b2b00"/><rect x="6" y="12" width="12" height="8" rx="2" fill="#ffd6b3"/></svg></div>
+          <div>
+            <div style="font-weight:800">Dr. Six-Seven</div>
+            <div class="sub">Surgical mentor</div>
+          </div>
+        </div>
+        <div class="speech" id="drSpeech" role="status" aria-live="polite">Welcome! We'll repair the heart step-by-step. Click or drag the <b>Scalpel</b> to start. (Click any tool once to enable sounds & music.)</div>
+      </div>
+
+      <div id="heartContainer">
+        <div class="stageLeft" id="stageLeft">
+          <!-- heart SVG inline -->
+          <svg id="heartSVG" viewBox="0 0 600 480" role="img" aria-label="Animated heart model">
+            <defs><filter id="softGlow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+
+            <g id="vessels" opacity="0.95">
+              <path d="M110 240 C 90 120, 260 60, 300 120 C 340 60, 510 120, 490 240" fill="none" stroke="#ff6b6b" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" filter="url(#softGlow)"/>
+            </g>
+
+            <g id="heartGroup" transform="translate(80,40)">
+              <g id="heartBody">
+                <path id="leftLobe" d="M120 190 C 90 60, 10 80, 40 190 C 62 260, 118 290, 120 190Z" fill="#e74c3c" stroke="#b3372a" stroke-width="5"/>
+                <path id="rightLobe" d="M260 190 C 300 60, 400 80, 370 190 C 350 260, 294 290, 260 190Z" fill="#e33d35" stroke="#a92d23" stroke-width="5"/>
+                <path id="base" d="M120 190 C 160 320, 260 320, 260 190 C 260 230, 180 260, 120 190Z" fill="#d9443f" stroke="#8f2320" stroke-width="5"/>
+              </g>
+
+              <g id="lesionGroup">
+                <ellipse id="lesion" cx="200" cy="190" rx="18" ry="12" fill="#ff2e2e" stroke="#7a0000" stroke-width="2"/>
+                <title>Repair target: weakened vessel area</title>
+              </g>
+
+              <g id="clipVisual" opacity="0" transform="translate(170,170)">
+                <rect x="-26" y="-8" width="52" height="16" rx="4" fill="#6b6b70" stroke="#333" stroke-width="1.5"/>
+              </g>
+            </g>
+          </svg>
+
+          <div id="dropHint">Drag or click tools onto the heart →</div>
+        </div>
+
+        <!-- toolbox -->
+        <div class="toolbox" aria-hidden="false">
+          <div class="toolCard" id="tool-scalpel" draggable="true" data-tool="scalpel" role="button" tabindex="0" aria-label="Scalpel tool">
+            <div class="toolIcon"><svg viewBox="0 0 24 24" width="28" height="28"><path d="M2 16c2 1 5 2 6 2 1 0 3-1.4 4.6-2.4C14 14.6 20 9 20 9l-2-3s-6 4-8 5C9 11 6.2 10 4 9l-2 7z" fill="#c0392b"/></svg></div>
+            <div class="toolLabel">Scalpel</div>
+          </div>
+
+          <div class="toolCard" id="tool-retractor" draggable="true" data-tool="retractor" role="button" tabindex="0" aria-label="Retractor">
+            <div class="toolIcon"><svg viewBox="0 0 24 24" width="28" height="28"><path d="M3 3h2v12H3zM7 3h2v12H7z" fill="#7f8c8d"/></svg></div>
+            <div class="toolLabel">Retractor</div>
+          </div>
+
+          <div class="toolCard" id="tool-clip" draggable="true" data-tool="clip" role="button" tabindex="0" aria-label="Clamp">
+            <div class="toolIcon"><svg viewBox="0 0 24 24" width="28" height="28"><path d="M4 4h16v4H4zM8 12h8v2H8z" fill="#5d6d7e"/></svg></div>
+            <div class="toolLabel">Clamp</div>
+          </div>
+
+          <div class="toolCard" id="tool-suture" draggable="true" data-tool="suture" role="button" tabindex="0" aria-label="Suture">
+            <div class="toolIcon"><svg viewBox="0 0 24 24" width="28" height="28"><path d="M3 21s4-6 8-6 8 6 8 6" stroke="#2c3e50" stroke-width="2" fill="none"/></svg></div>
+            <div class="toolLabel">Suture</div>
+          </div>
+
+          <button id="restartBtn" class="btn" style="margin-top:6px">🔁 Restart</button>
+        </div>
+      </div>
+
+      <div id="messageBox">
+        <div style="font-weight:800" id="stepLabel">Step 1 of 4</div>
+        <div id="stepText" style="color:#334; margin-left:6px">Select the <b>Scalpel</b> and click or drag it to the heart.</div>
+      </div>
+    </section>
+
+    <!-- RIGHT: UI -->
+    <aside class="card" id="uiPanel">
+      <div style="font-weight:800; margin-bottom:6px">Patient Vitals & Progress</div>
+
+      <div class="vitals">
+        <div class="vCard"><div id="hrVal" style="font-size:18px">♥ 75</div><small>Heart Rate</small></div>
+        <div class="vCard" style="background:linear-gradient(180deg,#11342b,#0b553f)"><div id="bpVal" style="font-size:18px">BP 120/78</div><small>Blood Pressure</small></div>
+      </div>
+
+      <canvas id="ecgCanvas"></canvas>
+
+      <div class="progressWrap">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px">
+          <div style="font-weight:800">Procedure Progress</div>
+          <div style="font-weight:800">Score: <span id="scoreVal">0</span></div>
+        </div>
+        <div id="progressBar"><div id="progressFill"></div></div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; margin-top:10px">
+        <div><strong>Badges</strong></div>
+        <div><small id="tips" class="sub">Tips shown here</small></div>
+      </div>
+      <div class="badges" id="badges"></div>
+
+      <div class="controls">
+        <button class="btn primary" id="certBtn">🏅 Certificate</button>
+        <button class="btn" id="helpBtn">Help</button>
+      </div>
+
+      <div style="margin-top:8px; color:var(--muted); font-size:13px">
+        <div id="smallNote">Make precise moves. If you use the wrong tool, Dr. Six-Seven will guide you and the vitals may spike.</div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+/* ========== state ========== */
+const steps = [
+  {tool:'scalpel', label:'Make a careful incision', help:'Drag or click the Scalpel onto the heart to make a small incision. This opens the area.'},
+  {tool:'retractor', label:'Expose the target', help:'Use the Retractor to gently open the area and expose the lesion for repair.'},
+  {tool:'clip', label:'Clamp the vessel', help:'Place the Clamp over the damaged vessel to stop flow while we repair.'},
+  {tool:'suture', label:'Sew the repair', help:'Use the Suture tool to stitch the repair and close the incision.'}
+];
+let stepIndex = 0;
+let score = 0;
+let heartRate = 75;
+let muted = false;
+
+/* ========== elements ========== */
+const drSpeech = document.getElementById('drSpeech');
+const stepLabel = document.getElementById('stepLabel');
+const stepText = document.getElementById('stepText');
+const scoreVal = document.getElementById('scoreVal');
+const badgesArea = document.getElementById('badges');
+const hrVal = document.getElementById('hrVal');
+const bpVal = document.getElementById('bpVal');
+const progressFill = document.getElementById('progressFill');
+const lesion = document.getElementById('lesion');
+const clipVisual = document.getElementById('clipVisual');
+const muteBtn = document.getElementById('muteBtn');
+const restartBtn = document.getElementById('restartBtn');
+const certBtn = document.getElementById('certBtn');
+const helpBtn = document.getElementById('helpBtn');
+
+/* ========== WebAudio: synth sounds + background loop ========== */
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const audioCtx = new AudioCtx();
+
+/* resume on user gesture */
+function resumeAudioIfNeeded(){ if(audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{}); }
+
+/* --- sound building blocks --- */
+function noiseBurst(duration=0.06, vol=0.02, filterFreq=2000){
+  if(muted) return;
+  const bufferSize = audioCtx.sampleRate * duration;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * Math.exp(-i/bufferSize*2);
+  const src = audioCtx.createBufferSource(); src.buffer = buffer;
+  const filt = audioCtx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value = filterFreq;
+  const g = audioCtx.createGain(); g.gain.value = vol;
+  src.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+  src.start(); src.stop(audioCtx.currentTime + duration);
+}
+function metalClick(vol=0.04){
+  if(muted) return;
+  const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+  o.type = 'triangle'; o.frequency.value = 1400; g.gain.value = vol;
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime + 0.14);
+}
+
+/* sound fx mapping */
+function playScalpel(){ metalClick(0.045); noiseBurst(0.05,0.02,3000); }
+function playRetractor(){ const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sawtooth'; o.frequency.value=320; g.gain.value=0.03; o.connect(g); g.connect(audioCtx.destination); o.start(); o.frequency.exponentialRampToValueAtTime(180, audioCtx.currentTime+0.12); o.stop(audioCtx.currentTime+0.14); noiseBurst(0.08,0.02,900);}
+function playClamp(){ metalClick(0.06); noiseBurst(0.06,0.02,2400); }
+function playSuture(){ for(let i=0;i<3;i++) setTimeout(()=> metalClick(0.03), i*80); }
+function playError(){ const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='square'; o.frequency.value=260; g.gain.value=0.06; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+0.12);}
+function playSuccess(){ const now=audioCtx.currentTime; [880,1100,1320].forEach((f,i)=>{ const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sine'; o.frequency.value=f; g.gain.value=0.06 - i*0.015; o.connect(g); g.connect(audioCtx.destination); o.start(now + i*0.06); o.stop(now + i*0.26);} ); noiseBurst(0.12,0.02,1200); }
+
+/* --- background music: synth loop (royalty-free, synthesized) --- */
+let bgNotes = [440, 554.37, 659.25, 880]; // A4-ish progression for upbeat feel
+let bgGainNode = null;
+let bgOscs = [];
+let bgRunning = false;
+
+function startBackgroundLoop(){
+  if(muted || bgRunning) return;
+  resumeAudioIfNeeded();
+  bgRunning = true;
+  bgGainNode = audioCtx.createGain(); bgGainNode.gain.value = 0.06; bgGainNode.connect(audioCtx.destination);
+  // create a simple arpeggiated pattern + drum-ish pulse using noise
+  let stepTime = 0;
+  const bpm = 110;
+  const beatDur = 60 / bpm;
+  // schedule a 16-step pattern
+  for(let i=0;i<16;i++){
+    const t = audioCtx.currentTime + stepTime;
+    // melodic pluck
+    const freq = bgNotes[i % bgNotes.length] * (i%4===0?1: (i%4===2?0.5:1));
+    const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = freq; g.gain.value = 0.0001;
+    o.connect(g); g.connect(bgGainNode);
+    // envelope
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + beatDur * 0.75);
+    o.start(t); o.stop(t + beatDur * 0.9);
+    bgOscs.push(o);
+    // percussive noise (kick-ish)
+    setTimeout(()=> noiseBurst(0.06, 0.03, 400), (t - audioCtx.currentTime) * 1000);
+    stepTime += beatDur * 0.5;
+  }
+  // loop: schedule repeating timers that re-run pattern
+  bgLoopInterval = setInterval(()=> {
+    // schedule a short block again
+    let st = audioCtx.currentTime + 0.02;
+    for(let i=0;i<8;i++){
+      const freq = bgNotes[i % bgNotes.length];
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = freq; g.gain.value=0.0001;
+      o.connect(g); g.connect(bgGainNode);
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.exponentialRampToValueAtTime(0.045, st + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 0.28);
+      o.start(st); o.stop(st + 0.32);
+      setTimeout(()=> noiseBurst(0.06, 0.02, 500), (st - audioCtx.currentTime) * 1000);
+      st += beatDur * 0.5;
+    }
+  }, 2000);
+}
+
+let bgLoopInterval = null;
+function stopBackgroundLoop(){
+  if(bgLoopInterval) { clearInterval(bgLoopInterval); bgLoopInterval = null; }
+  bgRunning = false;
+  if(bgGainNode) { bgGainNode.disconnect(); bgGainNode = null; }
+}
+
+/* ========== UI helpers ========== */
+function updateHUD(){
+  stepLabel.textContent = `Step ${Math.min(stepIndex+1, steps.length)} of ${steps.length}`;
+  stepText.innerHTML = `<b>${steps[stepIndex].label}</b> — ${steps[stepIndex].help}`;
+  scoreVal.textContent = score;
+  hrVal.textContent = `♥ ${heartRate}`;
+  bpVal.textContent = `BP ${120 + Math.round((heartRate-75)/2)}/${78 + Math.round((heartRate-75)/6)}`;
+  progressFill.style.width = `${Math.min(100, Math.round((score / (steps.length*100))*100))}%`;
+}
+updateHUD();
+
+let speechTO = null;
+function drSay(text, time=3200){
+  drSpeech.innerHTML = text;
+  clearTimeout(speechTO);
+  speechTO = setTimeout(()=> {
+    if(stepIndex < steps.length) drSpeech.innerHTML = `Next: <b>${steps[stepIndex].label}</b>`;
+    else drSpeech.innerHTML = `Procedure complete! Great job, Dr. Six-Seven!`;
+  }, time);
+}
+
+/* ========== drag & click handling ========== */
+const toolCards = document.querySelectorAll('.toolCard');
+toolCards.forEach(card=>{
+  card.addEventListener('dragstart', e=>{
+    e.dataTransfer.setData('text/tool', card.dataset.tool);
+    card.style.opacity='0.6';
+  });
+  card.addEventListener('dragend', e=> card.style.opacity='1');
+
+  card.addEventListener('click', ()=> {
+    resumeAudioIfNeeded();
+    // start music on first user gesture
+    startBackgroundLoop();
+    handleToolUse(card.dataset.tool);
+  });
+  card.addEventListener('keydown', (ev)=> {
+    if(ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); resumeAudioIfNeeded(); startBackgroundLoop(); handleToolUse(card.dataset.tool); }
+  });
+  card.addEventListener('touchend', ()=> { resumeAudioIfNeeded(); startBackgroundLoop(); handleToolUse(card.dataset.tool); });
+});
+
+const heartSVG = document.getElementById('heartSVG');
+heartSVG.addEventListener('dragover', e=> e.preventDefault());
+heartSVG.addEventListener('drop', e=>{
+  e.preventDefault();
+  const tool = e.dataTransfer.getData('text/tool');
+  if(tool) { resumeAudioIfNeeded(); startBackgroundLoop(); handleToolUse(tool); }
+});
+
+/* ========== core gameplay ========== */
+function awardBadge(name){
+  if([...badgesArea.children].some(b=>b.textContent===name)) return;
+  const d = document.createElement('div'); d.className='badge'; d.textContent = name; badgesArea.appendChild(d);
+}
+
+function handleToolUse(tool){
+  const required = steps[stepIndex].tool;
+  if(tool === required){
+    // correct
+    if(tool === 'scalpel'){ playScalpel(); lesion.style.fill='#ff7f7f'; lesion.animate([{transform:'scale(1)'},{transform:'scale(0.92)'},{transform:'scale(1)'}],{duration:420,iterations:1}); }
+    if(tool === 'retractor'){ playRetractor(); const heartGroup = document.getElementById('heartGroup'); heartGroup.animate([{transform:'translate(80,40) scale(1)'},{transform:'translate(80,40) scale(1.06)'},{transform:'translate(80,40) scale(1)'}],{duration:600,iterations:1}); }
+    if(tool === 'clip'){ playClamp(); clipVisual.style.opacity=1; clipVisual.animate([{transform:'translate(170px,170px) scale(0.5)'},{transform:'translate(170px,170px) scale(1)'}],{duration:450,fill:'forwards'}); lesion.style.fill='#ffa64d'; }
+    if(tool === 'suture'){ playSuture(); lesion.animate([{opacity:1},{opacity:0}],{duration:520,fill:'forwards'}); setTimeout(()=>lesion.style.display='none',540); }
+    score += 100; heartRate = Math.max(60, heartRate - 3);
+    updateHUD(); awardBadgeForTool(tool);
+    stepIndex++;
+    if(stepIndex >= steps.length) finalize(); else drSay(`Nice! Next: ${steps[stepIndex].label}`, 2600);
+  } else {
+    // wrong tool
+    playError(); heartRate = Math.min(140, heartRate + 6); score = Math.max(0, score - 25); updateHUD();
+    drSay(`Not the right tool — use the ${required}. Stay calm and try again.`, 2800);
+    const sl = document.getElementById('stageLeft');
+    sl.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:420,iterations:1});
+  }
+}
+function awardBadgeForTool(tool){
+  if(tool==='scalpel') awardBadge('Steady Scalpel');
+  if(tool==='clip') awardBadge('Calm Clamper');
+}
+
+function finalize(){
+  playSuccess(); drSay("Procedure complete! Patient stable. Excellent work!", 7000); awardBadge('Gentle Hands'); score += 150; updateHUD(); showConfetti();
+}
+
+/* ========== ECG + heartbeat visuals ========== */
+const ecg = document.getElementById('ecgCanvas'); const ctx = ecg.getContext('2d');
+function resizeECG(){ ecg.width = ecg.clientWidth; ecg.height = 80; }
+window.addEventListener('resize', resizeECG); resizeECG();
+let ecgOffset = 0;
+function drawECG(){
+  ctx.fillStyle='#000'; ctx.fillRect(0,0,ecg.width,ecg.height);
+  ctx.lineWidth=2; ctx.strokeStyle='#2ecc71'; ctx.beginPath();
+  const width = ecg.width;
+  for(let x=0;x<width;x++){
+    const t = (x+ecgOffset)/width*4;
+    let y = 40 + Math.sin(t*6.28)*2;
+    if(Math.sin(t*12.6) > 0.98) y -= 28;
+    ctx.lineTo(x, y);
+  }
+  ctx.stroke(); ecgOffset += 1 + (heartRate-75)/40; requestAnimationFrame(drawECG);
+}
+drawECG();
+
+const heartGroup = document.getElementById('heartGroup');
+function heartbeatLoop(){
+  const bpm = Math.max(40, Math.min(150, heartRate));
+  const interval = 60000 / bpm;
+  heartGroup.animate([{transform:'translate(80,40) scale(1)'},{transform:'translate(80,40) scale(1.06)'},{transform:'translate(80,40) scale(1)'}],{duration:interval*0.45, easing:'ease-out'});
+  if(!muted) heartbeatBlip();
+  setTimeout(heartbeatLoop, interval);
+}
+function heartbeatBlip(){ // subtle sound
+  const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+  o.type='sine'; o.frequency.value=220; g.gain.value=0.02; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.04);
+}
+heartbeatLoop();
+
+/* ========== confetti (celebration) ========== */
+function showConfetti(){
+  const c = document.createElement('canvas'); document.body.appendChild(c);
+  c.style.position='fixed'; c.style.left=0; c.style.top=0; c.style.zIndex=9999; c.width = innerWidth; c.height = innerHeight;
+  const cctx = c.getContext('2d'); const pieces=[]; for(let i=0;i<160;i++){ pieces.push({x:Math.random()*c.width, y:Math.random()*-c.height, vx:(Math.random()-0.5)*4, vy:Math.random()*4+2, col:`hsl(${Math.random()*60 + 10},80%,55%)`, size:Math.random()*8+4, rot:Math.random()*360}); }
+  let t=0; function loop(){ cctx.clearRect(0,0,c.width,c.height); for(const p of pieces){ p.x+=p.vx; p.y+=p.vy; p.rot+=p.vx*6; cctx.save(); cctx.translate(p.x,p.y); cctx.rotate(p.rot*Math.PI/180); cctx.fillStyle=p.col; cctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*0.7); cctx.restore(); } t++; if(t<260) requestAnimationFrame(loop); else c.remove(); } loop();
+}
+
+/* ========== controls ========= */
+document.getElementById('muteBtn').addEventListener('click', ()=>{ muted = !muted; document.getElementById('muteBtn').textContent = muted ? '🔇 Muted' : '🔊 Sound'; if(muted) stopBackgroundLoop(); else startBackgroundLoop(); });
+document.getElementById('restartBtn').addEventListener('click', ()=>{ stepIndex=0; score=0; heartRate=75; lesion.style.display='block'; lesion.style.opacity=1; lesion.style.fill='#ff2e2e'; clipVisual.style.opacity=0; badgesArea.innerHTML=''; updateHUD(); drSay('Restarted — Begin with the Scalpel.'); });
+document.getElementById('certBtn').addEventListener('click', ()=>{ const name = prompt('Enter name for certificate','Student'); if(!name) return; const w=window.open('','_blank'); w.document.write(`<html><head><title>Certificate</title><style>body{font-family:Arial;text-align:center;padding:40px} .box{border:6px solid #ffd36a;padding:30px;border-radius:12px}</style></head><body><div class="box"><h1>Certificate of Completion</h1><h2>Dr. Six-Seven's Heart Repair Adventure</h2><p>This certifies that <strong>${name}</strong> completed the heart repair simulation.</p><p>Score: ${score}</p></div></body></html>`); w.document.close(); });
+document.getElementById('helpBtn').addEventListener('click', ()=>{ alert('Guide:\\n1) Scalpel — make incision\\n2) Retractor — expose area\\n3) Clamp — stop blood flow\\n4) Suture — stitch repair\\nClick or drag tools onto the heart.'); });
+
+/* start background music on first gesture (resume + loop) */
+function startBackgroundLoop(){
+  if(muted) return;
+  if(audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+  if(bgRunning) return;
+  bgRunning = true;
+  // call startBackgroundLoop implementation above (no duplicate)
+  // For this file we use the function defined earlier - safe and synthesized
+  // (if function is not present in this scope, it's implemented already)
+}
+let bgRunning=false;
+function startBackgroundLoop(){ if(bgRunning) return; bgRunning=true; // simplified pattern: schedule repeating arpeggio
+  const now = audioCtx.currentTime;
+  bgGain = audioCtx.createGain(); bgGain.gain.value = 0.06; bgGain.connect(audioCtx.destination);
+  function scheduleBlock(offset){
+    let t = audioCtx.currentTime + offset;
+    const beatDur = 60/110;
+    const pattern = [0,2,4,7,4,2,0,5];
+    for(let i=0;i<pattern.length;i++){
+      const note = 440 * Math.pow(2, (pattern[i]/12));
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.type='sine'; o.frequency.value = note; g.gain.value = 0.0001;
+      o.connect(g); g.connect(bgGain);
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.05,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+beatDur*0.9);
+      o.start(t); o.stop(t+beatDur*0.95);
+      noiseBurst(0.06,0.02,550);
+      t += beatDur*0.5;
+    }
+  }
+  scheduleBlock(0);
+  bgLoopInterval = setInterval(()=> scheduleBlock(0.02), 2000);
+}
+let bgLoopInterval = null;
+function stopBackgroundLoop(){ if(bgLoopInterval){ clearInterval(bgLoopInterval); bgLoopInterval=null; } bgRunning=false; if(window.bgGain) { try{ window.bgGain.disconnect(); }catch(e){} } }
+
+/* ensure resume on user gesture */
+document.addEventListener('pointerdown', ()=>{ resumeAudioIfNeeded(); startBackgroundLoop(); document.removeEventListener('pointerdown', arguments.callee); });
+
+/* initial greeting */
+drSay('Welcome! Click any tool to enable sound & music. Step 1: use the Scalpel.', 5000);
+updateHUD();
+
+</script>
+</body>
+</html>
+
